@@ -1,0 +1,64 @@
+{
+  "template_id": "modelo_basico_01",
+  "template_name": "Modelo Básico Empresarial 01",
+  "image_width": 1448,
+  "image_height": 1086,
+  "notes": {
+    "front": "A frente já contém logos, bordas e blocos de assinatura no fundo. Renderizar por cima apenas nome do aluno, texto principal e cidade/data.",
+    "back": "O verso já contém logos, bordas e o quadro central. Renderizar por cima apenas os conteúdos ministrados em duas colunas e a carga horária no ornamento inferior."
+  },
+  "front": {
+    "student_name": {
+      "x": 724,
+      "y": 418,
+      "font": "Times-Bold",
+      "size": 30,
+      "color": "#8B0000",
+      "align": "center"
+    },
+    "body_text": {
+      "x": 272,
+      "y": 490,
+      "width": 900,
+      "font": "Times-Roman",
+      "size": 18,
+      "line_height": 29,
+      "color": "#111111",
+      "align": "center"
+    },
+    "location_date": {
+      "x": 724,
+      "y": 778,
+      "font": "Times-Bold",
+      "size": 21,
+      "color": "#8B0000",
+      "align": "center"
+    }
+  },
+  "back": {
+    "contents_left": {
+      "x": 190,
+      "y": 390,
+      "font": "Times-Roman",
+      "size": 25,
+      "line_height": 46,
+      "color": "#111111"
+    },
+    "contents_right": {
+      "x": 790,
+      "y": 390,
+      "font": "Times-Roman",
+      "size": 25,
+      "line_height": 46,
+      "color": "#111111"
+    },
+    "workload": {
+      "x": 724,
+      "y": 936,
+      "font": "Times-Bold",
+      "size": 27,
+      "color": "#B8860B",
+      "align": "center"
+    }
+  }
+}

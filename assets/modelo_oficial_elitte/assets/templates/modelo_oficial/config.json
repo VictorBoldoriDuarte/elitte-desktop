@@ -1,0 +1,92 @@
+{
+  "template_name": "modelo_oficial_elitte_corrigido",
+  "description": "Modelo oficial Elitte com front/back corrigidos; verso sem carga horária fixa; assinaturas já fazem parte da imagem de fundo.",
+  "base_size": {
+    "width": 1448,
+    "height": 1086
+  },
+  "assets": {
+    "front": "assets/templates/modelo_oficial/front.png",
+    "back": "assets/templates/modelo_oficial/back.png"
+  },
+  "rules": {
+    "do_not_redraw_background": true,
+    "front_has_static_signatures": true,
+    "back_has_static_workload": false,
+    "draw_signatures_on_front": false,
+    "draw_workload_on_back": true,
+    "back_must_not_show_student_data": true
+  },
+  "front": {
+    "pre_text": {
+      "x": 724,
+      "y": 372,
+      "font": "Times-Italic",
+      "size": 18,
+      "color": "#6b5b45",
+      "align": "center",
+      "text": "Certificamos que"
+    },
+    "student_name": {
+      "x": 724,
+      "y": 425,
+      "font": "Times-Bold",
+      "size": 42,
+      "color": "#8B0000",
+      "align": "center"
+    },
+    "body_text": {
+      "x": 270,
+      "y": 520,
+      "width": 910,
+      "font": "Times-Roman",
+      "size": 25,
+      "line_height": 38,
+      "color": "#111111",
+      "align": "center"
+    },
+    "location_date": {
+      "x": 724,
+      "y": 742,
+      "font": "Times-Bold",
+      "size": 28,
+      "color": "#8B0000",
+      "align": "center"
+    },
+    "signatures": {
+      "enabled": false,
+      "note": "As assinaturas e dados dos responsáveis já estão no front.png. Não desenhar novamente para evitar duplicação."
+    }
+  },
+  "back": {
+    "contents_left": {
+      "x": 265,
+      "y": 455,
+      "font": "Times-Roman",
+      "size": 29,
+      "line_height": 52,
+      "color": "#111111",
+      "bullet": "•"
+    },
+    "contents_right": {
+      "x": 825,
+      "y": 455,
+      "font": "Times-Roman",
+      "size": 29,
+      "line_height": 52,
+      "color": "#111111",
+      "bullet": "•"
+    },
+    "workload": {
+      "enabled": true,
+      "x": 724,
+      "y": 885,
+      "font": "Times-Bold",
+      "size": 31,
+      "color": "#8B0000",
+      "align": "center",
+      "format": "CARGA HORÁRIA: {workload} HORAS"
+    },
+    "note": "O back.png está sem texto fixo de carga horária. A carga deve ser desenhada dinamicamente pelo sistema, se desejado."
+  }
+}
