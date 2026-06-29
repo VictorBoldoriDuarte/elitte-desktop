@@ -7,5 +7,8 @@ export interface Company {
   email: string | null;
   city: string | null;
   state: string | null;
+  client_type: string | null;
+  address: string | null;
+  notes: string | null;
   created_at: string;
 }

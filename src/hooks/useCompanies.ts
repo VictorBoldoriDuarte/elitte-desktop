@@ -49,6 +49,9 @@ export function useCompanies() {
           email: data.email ?? null,
           city: data.city ?? null,
           state: data.state ?? null,
+          client_type: data.client_type ?? null,
+          address: data.address ?? null,
+          notes: data.notes ?? null,
           created_at: new Date().toISOString(),
         };
         const updated = [...fallback, created];

@@ -436,7 +436,8 @@ export default function AlunosPage() {
                 <line x1="70" y1="33" x2="70" y2="43" stroke="#CC0000" strokeWidth="1.5" strokeOpacity="0.4" strokeLinecap="round" />
               </svg>
               <p className="text-gray-600 text-sm">Nenhum aluno cadastrado ainda.</p>
-              <p className="text-gray-700 text-xs mt-1">Crie uma turma e adicione alunos para vê-los aqui.</p>
+              <p className="text-gray-700 text-xs mt-1 mb-3">Crie uma turma e adicione alunos para vê-los aqui.</p>
+              <a href="#/turma/nova" className="text-elitte-red text-xs hover:underline">Criar primeira turma →</a>
             </>
           )}
         </div>

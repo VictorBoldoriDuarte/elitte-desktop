@@ -1,4 +1,6 @@
 import { Company } from './company';
+import { FireExtinguisher, ExtinguisherStats, ExtinguisherHistory } from './extinguisher';
+import { Signatory } from './signatory';
 
 export interface DbCourseRecord {
   id: number;
@@ -80,6 +82,32 @@ export interface ElectronDbAPI {
   getMonthlyStats: () => Promise<{ month: string; count: number }[]>;
   getTopCompanies: () => Promise<{ company_name: string; total: number }[]>;
 
+  // Extinguisher Documents
+  getExtDocuments: () => Promise<any[]>;
+  getExtDocumentsByCompany: (companyId: number) => Promise<any[]>;
+  createExtDocument: (data: any) => Promise<any>;
+  updateExtDocument: (id: number, data: any) => Promise<any>;
+  deleteExtDocument: (id: number) => Promise<boolean>;
+
+  // Signatories
+  getSignatories: (activeOnly?: boolean) => Promise<Signatory[]>;
+  getSignatoryById: (id: number) => Promise<Signatory | null>;
+  createSignatory: (data: Partial<Signatory>) => Promise<Signatory>;
+  updateSignatory: (id: number, data: Partial<Signatory>) => Promise<Signatory | null>;
+  deleteSignatory: (id: number) => Promise<boolean>;
+
+  // Extinguishers
+  getExtinguishers: () => Promise<FireExtinguisher[]>;
+  getExtinguishersByCompany: (companyId: number) => Promise<FireExtinguisher[]>;
+  getExtinguisherById: (id: number) => Promise<FireExtinguisher | null>;
+  createExtinguisher: (data: Partial<FireExtinguisher>) => Promise<FireExtinguisher>;
+  updateExtinguisher: (id: number, data: Partial<FireExtinguisher>) => Promise<FireExtinguisher | null>;
+  deleteExtinguisher: (id: number) => Promise<boolean>;
+  getNextInternalNumber: (companyId: number) => Promise<string>;
+  getExtinguisherStats: () => Promise<ExtinguisherStats>;
+  getExtHistory: (extId: number) => Promise<ExtinguisherHistory[]>;
+  createExtHistory: (extId: number, action: string, oldStatus: string | null, newStatus: string | null, description: string) => Promise<void>;
+
   backup: () => Promise<string | null>;
   restore: () => Promise<boolean | null>;
   seedTestData: (force?: boolean) => Promise<{
@@ -107,8 +135,37 @@ export interface ElectronWindowAPI {
   onMaximizedChange: (cb: (maximized: boolean) => void) => void;
 }
 
+export interface AppInfo {
+  version: string;
+  name: string;
+  productName: string;
+  electron: string;
+  node: string;
+  chrome: string;
+  platform: string;
+  arch: string;
+  buildDate: string;
+}
+
+export interface UpdateInfo {
+  hasUpdate: boolean;
+  currentVersion: string;
+  latestVersion?: string;
+  downloadUrl?: string;
+  releaseNotes?: string;
+  releaseName?: string;
+  publishedAt?: string;
+  error?: string;
+}
+
 export interface ElectronAPI {
   isElectron: boolean;
+  getAppInfo: () => Promise<AppInfo>;
+  checkUpdate: () => Promise<UpdateInfo>;
+  openUrl: (url: string) => Promise<void>;
+  getBackupEmail: () => Promise<string>;
+  setBackupEmail: (email: string) => Promise<boolean>;
+  sendBackupNow: (email?: string) => Promise<{ ok: boolean; error?: string }>;
   tour: ElectronTourAPI;
   window: ElectronWindowAPI;
   savePDF: (data: number[], defaultName: string) => Promise<string | null>;

@@ -3,10 +3,12 @@ import AppSidebar from './AppSidebar';
 import TourEngine from '../Tour/TourEngine';
 import HelpSearch from '../HelpSearch/HelpSearch';
 import TitleBar from '../TitleBar/TitleBar';
+import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
 import fundo from '../../assets/fundo.png';
 
 export default function AppLayout() {
   const { pathname } = useLocation();
+  useKeyboardShortcuts();
 
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-[#111111]">

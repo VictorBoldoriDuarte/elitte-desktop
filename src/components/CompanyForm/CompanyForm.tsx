@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Company } from '../../types/company';
+import { CLIENT_TYPES } from '../../types/extinguisher';
 import { Building2, Save, X } from 'lucide-react';
 
 interface Props {
@@ -8,7 +9,10 @@ interface Props {
   editing?: Company | null;
 }
 
-const EMPTY = { name: '', cnpj: '', responsible_name: '', phone: '', email: '', city: '', state: '' };
+const EMPTY = {
+  name: '', cnpj: '', responsible_name: '', phone: '', email: '',
+  city: '', state: '', client_type: '', address: '', notes: '',
+};
 
 function maskCNPJ(v: string) {
   const d = v.replace(/\D/g, '').slice(0, 14);
@@ -45,6 +49,9 @@ export default function CompanyForm({ onSubmit, onCancel, editing }: Props) {
         email: editing.email ?? '',
         city: editing.city ?? '',
         state: editing.state ?? '',
+        client_type: editing.client_type ?? '',
+        address: editing.address ?? '',
+        notes: editing.notes ?? '',
       });
     } else {
       setForm(EMPTY);
@@ -52,7 +59,7 @@ export default function CompanyForm({ onSubmit, onCancel, editing }: Props) {
     setError(null);
   }, [editing]);
 
-  const set = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
+  const set = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
 
   const setCNPJ  = (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -164,6 +171,37 @@ export default function CompanyForm({ onSubmit, onCancel, editing }: Props) {
             placeholder="UF"
             maxLength={2}
             className="w-full bg-[#111] border border-elitte-gold/20 rounded-lg px-4 py-2.5 text-white placeholder-gray-600 text-sm focus:outline-none focus:border-elitte-gold/60 transition-colors uppercase"
+          />
+        </div>
+        <div>
+          <label className="block text-gray-400 text-sm mb-1">Tipo de Cliente</label>
+          <select
+            value={form.client_type}
+            onChange={set('client_type')}
+            className="w-full bg-[#111] border border-elitte-gold/20 rounded-lg px-4 py-2.5 text-white text-sm focus:outline-none focus:border-elitte-gold/60 transition-colors"
+          >
+            <option value="">Selecione...</option>
+            {CLIENT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </div>
+        <div className="md:col-span-2">
+          <label className="block text-gray-400 text-sm mb-1">Endereço</label>
+          <input
+            type="text"
+            value={form.address}
+            onChange={set('address')}
+            placeholder="Rua, número, bairro"
+            className="w-full bg-[#111] border border-elitte-gold/20 rounded-lg px-4 py-2.5 text-white placeholder-gray-600 text-sm focus:outline-none focus:border-elitte-gold/60 transition-colors"
+          />
+        </div>
+        <div className="md:col-span-3">
+          <label className="block text-gray-400 text-sm mb-1">Observações</label>
+          <textarea
+            value={form.notes}
+            onChange={set('notes')}
+            rows={2}
+            placeholder="Informações adicionais sobre o cliente..."
+            className="w-full bg-[#111] border border-elitte-gold/20 rounded-lg px-4 py-2.5 text-white placeholder-gray-600 text-sm focus:outline-none focus:border-elitte-gold/60 transition-colors resize-none"
           />
         </div>
       </div>

@@ -6,7 +6,9 @@ import {
   GraduationCap, Users, Building2, Award,
   Shield, Clock, Plus, ChevronRight,
   AlertTriangle, CheckCircle2, BarChart2, Trophy,
+  FlameKindling, ShieldCheck, ShieldAlert, ShieldX, Wrench,
 } from 'lucide-react';
+import { ExtinguisherStats } from '../types/extinguisher';
 import { Turma } from '../types/turma';
 
 // ── Validity helpers ───────────────────────────────────────────────────────────
@@ -253,19 +255,22 @@ export default function Dashboard() {
   const [dbMonthly, setDbMonthly] = useState<DbMonthRow[]>([]);
   const [dbTopCompanies, setDbTopCompanies] = useState<DbCompanyRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [extStats, setExtStats] = useState<ExtinguisherStats>({ total: 0, valid: 0, expiring: 0, urgent: 0, expired: 0, maintenance: 0 });
 
   useEffect(() => {
     (async () => {
       try {
         if (window.electronAPI) {
-          const [s, monthly, topCo] = await Promise.all([
+          const [s, monthly, topCo, es] = await Promise.all([
             window.electronAPI.db.getDashboardStats(),
             window.electronAPI.db.getMonthlyStats(),
             window.electronAPI.db.getTopCompanies(),
+            window.electronAPI.db.getExtinguisherStats(),
           ]);
           setStats(s);
           setDbMonthly(monthly || []);
           setDbTopCompanies(topCo || []);
+          setExtStats(es);
         }
       } catch { /* sem Electron */ }
       finally { setLoading(false); }
@@ -424,6 +429,47 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* ── Extinguishers panel ── */}
+      {extStats.total > 0 && (
+        <div className="bg-elitte-gray rounded-xl border border-elitte-gold/10 p-5">
+          <div className="flex items-center justify-between mb-5">
+            <div className="flex items-center gap-2">
+              <FlameKindling className="w-4 h-4 text-orange-400" />
+              <h3 className="text-white font-semibold text-sm">Extintores</h3>
+              <span className="text-gray-600 text-xs ml-1">{extStats.total} cadastrados</span>
+            </div>
+            <button
+              onClick={() => navigate('/extintores')}
+              className="flex items-center gap-1 text-xs text-gray-500 hover:text-elitte-gold transition-colors"
+            >
+              Ver todos <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-8">
+            {/* Ring chart */}
+            <div className="flex-shrink-0">
+              <ExtDonutChart stats={extStats} />
+            </div>
+
+            {/* Status breakdown */}
+            <div className="flex-1 grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <ExtMiniCard icon={ShieldCheck} label="Válidos" value={extStats.valid} color="emerald" />
+              <ExtMiniCard icon={Clock} label="A vencer" value={extStats.expiring} color="yellow" />
+              <ExtMiniCard icon={ShieldAlert} label="Urgente" value={extStats.urgent} color="orange" />
+              <ExtMiniCard icon={ShieldX} label="Vencidos" value={extStats.expired} color="red" />
+              <ExtMiniCard icon={Wrench} label="Manutenção" value={extStats.maintenance} color="rose" />
+              <button
+                onClick={() => navigate('/extintores')}
+                className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-elitte-gold/20 hover:border-elitte-gold/40 text-gray-500 hover:text-elitte-gold text-xs transition-colors p-3"
+              >
+                <Plus className="w-3.5 h-3.5" /> Cadastrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Expiring certificates ── */}
       {expiringTurmas.length > 0 && (
         <div>
@@ -484,13 +530,27 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* Extinguisher critical alert */}
+      {extStats.total > 0 && (extStats.expired > 0 || extStats.urgent > 0) && (
+        <div className="flex items-center gap-3 px-5 py-3 rounded-xl bg-red-900/15 border border-red-500/25">
+          <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0" />
+          <p className="text-red-300 text-sm">
+            <strong>Atenção:</strong>
+            {extStats.expired > 0 && ` ${extStats.expired} extintor${extStats.expired !== 1 ? 'es' : ''} vencido${extStats.expired !== 1 ? 's' : ''}`}
+            {extStats.expired > 0 && extStats.urgent > 0 && ' e'}
+            {extStats.urgent > 0 && ` ${extStats.urgent} com recarga urgente`}.
+            {' '}<button onClick={() => navigate('/extintores')} className="underline hover:text-white transition-colors">Regularizar</button>
+          </p>
+        </div>
+      )}
+
       {/* Recent turmas */}
       {recent.length > 0 && (
         <div>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-white font-semibold">Turmas Recentes</h2>
             <button
-              onClick={() => navigate('/')}
+              onClick={() => navigate('/turmas')}
               className="flex items-center gap-1 text-gray-500 hover:text-gray-300 text-xs transition-colors"
             >
               Ver todas <ChevronRight className="w-3.5 h-3.5" />
@@ -524,6 +584,79 @@ export default function Dashboard() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// ── Extinguisher donut chart ──────────────────────────────────────────────────
+
+function ExtDonutChart({ stats }: { stats: ExtinguisherStats }) {
+  const size = 120;
+  const stroke = 14;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+
+  const segments = [
+    { value: stats.valid,       color: '#34d399' },
+    { value: stats.expiring,    color: '#facc15' },
+    { value: stats.urgent,      color: '#fb923c' },
+    { value: stats.expired,     color: '#f87171' },
+    { value: stats.maintenance, color: '#e11d48' },
+  ].filter(s => s.value > 0);
+
+  const total = stats.total || 1;
+  let offset = 0;
+
+  return (
+    <div className="relative" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth={stroke} />
+        {segments.map((seg, i) => {
+          const pct = seg.value / total;
+          const dash = pct * circumference;
+          const gap = circumference - dash;
+          const currentOffset = offset;
+          offset += dash;
+          return (
+            <circle
+              key={i}
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              fill="none"
+              stroke={seg.color}
+              strokeWidth={stroke}
+              strokeDasharray={`${dash} ${gap}`}
+              strokeDashoffset={-currentOffset}
+              strokeLinecap="round"
+              className="transition-all duration-700"
+            />
+          );
+        })}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-white text-2xl font-bold">{stats.total}</span>
+        <span className="text-gray-500 text-[10px] uppercase tracking-wider">Total</span>
+      </div>
+    </div>
+  );
+}
+
+function ExtMiniCard({ icon: Icon, label, value, color }: { icon: ElementType; label: string; value: number; color: string }) {
+  const styles: Record<string, string> = {
+    emerald: 'text-emerald-400 bg-emerald-400/8 border-emerald-400/15',
+    yellow:  'text-yellow-400 bg-yellow-400/8 border-yellow-400/15',
+    orange:  'text-orange-400 bg-orange-400/8 border-orange-400/15',
+    red:     'text-red-400 bg-red-400/8 border-red-400/15',
+    rose:    'text-rose-500 bg-rose-500/8 border-rose-500/15',
+  };
+  return (
+    <div className={`flex items-center gap-3 rounded-lg border p-3 ${styles[color] ?? styles.emerald}`}>
+      <Icon className="w-4 h-4 opacity-70 flex-shrink-0" />
+      <div className="min-w-0">
+        <p className="text-white text-lg font-bold leading-none">{value}</p>
+        <p className="text-xs opacity-70 mt-0.5 truncate">{label}</p>
+      </div>
     </div>
   );
 }

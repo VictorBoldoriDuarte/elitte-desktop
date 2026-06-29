@@ -1,6 +1,7 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const https = require('https');
 const db = require('./database');
 const seed = require('./seed');
 
@@ -79,8 +80,45 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
+  // Backup on close
+  try {
+    runAutoBackup();
+    const emailBackup = db.getSetting('backup.email');
+    if (emailBackup) {
+      sendBackupByEmail(emailBackup);
+    }
+  } catch (err) {
+    console.error('[close-backup] failed:', err);
+  }
   if (process.platform !== 'darwin') app.quit();
 });
+
+function sendBackupByEmail(email) {
+  try {
+    const dbPath = db.getDbPath();
+    const backupDir = path.join(path.dirname(dbPath), 'backups');
+    const files = fs.readdirSync(backupDir)
+      .filter(f => f.startsWith('elitte_backup_') && f.endsWith('.db'))
+      .sort();
+    if (files.length === 0) return;
+
+    const latestBackup = path.join(backupDir, files[files.length - 1]);
+    const today = new Date().toISOString().slice(0, 10);
+    const subject = encodeURIComponent(`Backup Elitte Extintores - ${today}`);
+    const body = encodeURIComponent(`Backup automático do sistema Elitte Extintores.\nData: ${today}\nArquivo: ${files[files.length - 1]}`);
+
+    // Copy backup to a temp location with friendly name
+    const tempBackup = path.join(require('os').tmpdir(), `elitte_backup_${today}.db`);
+    fs.copyFileSync(latestBackup, tempBackup);
+
+    // Open default email client with attachment
+    shell.openExternal(`mailto:${email}?subject=${subject}&body=${body}`);
+
+    console.log(`[backup-email] Email client opened for ${email}`);
+  } catch (err) {
+    console.error('[backup-email] failed:', err);
+  }
+}
 
 // ── Save PDF ─────────────────────────────────────────────────────────────────
 ipcMain.handle('save-pdf', async (_event, { data, defaultName }) => {
@@ -166,6 +204,141 @@ ipcMain.handle('db:restore', async () => {
   db.restoreDatabase(filePaths[0]);
   return true;
 });
+
+// ── Fire Extinguishers ───────────────────────────────────────────────────────
+ipcMain.handle('db:get-extinguishers', () => db.getExtinguishers());
+ipcMain.handle('db:get-extinguishers-by-company', (_e, companyId) => db.getExtinguishersByCompany(companyId));
+ipcMain.handle('db:get-extinguisher-by-id', (_e, id) => db.getExtinguisherById(id));
+ipcMain.handle('db:create-extinguisher', (_e, data) => db.createExtinguisher(data));
+ipcMain.handle('db:update-extinguisher', (_e, { id, data }) => db.updateExtinguisher(id, data));
+ipcMain.handle('db:delete-extinguisher', (_e, id) => db.deleteExtinguisher(id));
+ipcMain.handle('db:get-next-internal-number', (_e, companyId) => db.getNextInternalNumber(companyId));
+ipcMain.handle('db:get-extinguisher-stats', () => db.getExtinguisherStats());
+ipcMain.handle('db:get-ext-history', (_e, extId) => db.getExtHistory(extId));
+ipcMain.handle('db:create-ext-history', (_e, { extId, action, oldStatus, newStatus, description }) =>
+  db.createExtHistory(extId, action, oldStatus, newStatus, description));
+
+// ── Backup settings ─────────────────────────────────────────────────────────
+ipcMain.handle('backup:get-email', () => db.getSetting('backup.email') || '');
+ipcMain.handle('backup:set-email', (_e, email) => {
+  db.setSetting('backup.email', email || '');
+  return true;
+});
+ipcMain.handle('backup:send-now', (_e, email) => {
+  try {
+    runAutoBackup();
+    sendBackupByEmail(email || db.getSetting('backup.email'));
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+});
+
+// ── App info ────────────────────────────────────────────────────────────────
+ipcMain.handle('app:get-info', () => {
+  const pkg = require('../package.json');
+  return {
+    version: pkg.version,
+    name: pkg.name,
+    productName: pkg.build?.productName || 'Elitte Certificados',
+    electron: process.versions.electron,
+    node: process.versions.node,
+    chrome: process.versions.chrome,
+    platform: process.platform,
+    arch: process.arch,
+    buildDate: '__BUILD_DATE__',
+  };
+});
+
+// ── Update checker ──────────────────────────────────────────────────────────
+ipcMain.handle('app:check-update', async () => {
+  const pkg = require('../package.json');
+  const currentVersion = pkg.version;
+  const repo = pkg.build?.publish?.repo || pkg.repository?.url?.replace(/.*github\.com\//, '').replace('.git', '') || null;
+  const owner = pkg.build?.publish?.owner || null;
+
+  if (!owner || !repo) {
+    return { hasUpdate: false, currentVersion, error: 'Repositório GitHub não configurado.' };
+  }
+
+  return new Promise((resolve) => {
+    const options = {
+      hostname: 'api.github.com',
+      path: `/repos/${owner}/${repo}/releases/latest`,
+      method: 'GET',
+      headers: { 'User-Agent': 'ElitteApp', Accept: 'application/vnd.github.v3+json' },
+      timeout: 10000,
+    };
+
+    const req = https.request(options, (res) => {
+      let data = '';
+      res.on('data', (chunk) => { data += chunk; });
+      res.on('end', () => {
+        try {
+          if (res.statusCode !== 200) {
+            resolve({ hasUpdate: false, currentVersion, error: `GitHub retornou status ${res.statusCode}` });
+            return;
+          }
+          const release = JSON.parse(data);
+          const latestVersion = (release.tag_name || '').replace(/^v/, '');
+          const hasUpdate = compareVersions(latestVersion, currentVersion) > 0;
+          const downloadUrl = release.assets?.[0]?.browser_download_url || release.html_url || '';
+          resolve({
+            hasUpdate,
+            currentVersion,
+            latestVersion,
+            downloadUrl,
+            releaseNotes: release.body || '',
+            releaseName: release.name || '',
+            publishedAt: release.published_at || '',
+          });
+        } catch (err) {
+          resolve({ hasUpdate: false, currentVersion, error: 'Erro ao processar resposta.' });
+        }
+      });
+    });
+
+    req.on('error', (err) => {
+      resolve({ hasUpdate: false, currentVersion, error: 'Sem conexão com a internet.' });
+    });
+
+    req.on('timeout', () => {
+      req.destroy();
+      resolve({ hasUpdate: false, currentVersion, error: 'Tempo de conexão esgotado.' });
+    });
+
+    req.end();
+  });
+});
+
+ipcMain.handle('app:open-url', (_e, url) => {
+  if (url && typeof url === 'string') shell.openExternal(url);
+});
+
+function compareVersions(a, b) {
+  if (!a || !b) return 0;
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) > (pb[i] || 0)) return 1;
+    if ((pa[i] || 0) < (pb[i] || 0)) return -1;
+  }
+  return 0;
+}
+
+// ── Extinguisher Documents ──────────────────────────────────────────────────
+ipcMain.handle('db:get-ext-documents', () => db.getExtDocuments());
+ipcMain.handle('db:get-ext-documents-by-company', (_e, companyId) => db.getExtDocumentsByCompany(companyId));
+ipcMain.handle('db:create-ext-document', (_e, data) => db.createExtDocument(data));
+ipcMain.handle('db:update-ext-document', (_e, { id, data }) => db.updateExtDocument(id, data));
+ipcMain.handle('db:delete-ext-document', (_e, id) => db.deleteExtDocument(id));
+
+// ── Signatories ─────────────────────────────────────────────────────────────
+ipcMain.handle('db:get-signatories', (_e, activeOnly) => db.getSignatories(activeOnly));
+ipcMain.handle('db:get-signatory-by-id', (_e, id) => db.getSignatoryById(id));
+ipcMain.handle('db:create-signatory', (_e, data) => db.createSignatory(data));
+ipcMain.handle('db:update-signatory', (_e, { id, data }) => db.updateSignatory(id, data));
+ipcMain.handle('db:delete-signatory', (_e, id) => db.deleteSignatory(id));
 
 // ── Tour state (persisted in SQLite app_settings) ────────────────────────────
 ipcMain.handle('tour:get-completed', () => {

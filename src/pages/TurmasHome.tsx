@@ -293,10 +293,10 @@ export default function TurmasHome() {
       <div className="flex flex-col items-center justify-center min-h-screen px-6">
         <EmptyIllustration />
         <h1 className="text-white text-2xl font-bold mb-2 text-center font-cinzel tracking-wide">
-          Sistema de Certificados
+          Brigada de Incêndio
         </h1>
         <p className="text-gray-500 text-sm mb-10 text-center max-w-sm">
-          Organize turmas de brigada de incêndio e gere certificados profissionais com facilidade.
+          Crie turmas, cadastre alunos e gere certificados de treinamento de brigada.
         </p>
         <button
           onClick={() => navigate('/turma/nova')}

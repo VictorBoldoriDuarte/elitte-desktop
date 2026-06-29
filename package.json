@@ -1,6 +1,6 @@
 {
   "name": "elitte-certificados",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "main": "electron/main.js",
   "scripts": {
@@ -74,6 +74,11 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Elitte Certificados",
       "include": "build/installer.nsh"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "VictorBoldoriDuarte",
+      "repo": "elitte-desktop"
     }
   }
 }

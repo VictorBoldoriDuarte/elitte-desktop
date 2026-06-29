@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { CourseData } from '../../types/course';
 import { DEFAULT_CONTENTS } from '../../data/contents';
 import { useCustomContents } from '../../hooks/useCustomContents';
+import { useSignatories } from '../../hooks/useSignatories';
 import { INSTRUCTORS } from '../../data/instructors';
 import { BookOpen, CheckSquare, Square, Plus, X } from 'lucide-react';
 
@@ -12,6 +13,7 @@ interface Props {
 
 export default function CourseForm({ courseData, onChange }: Props) {
   const { customContents, addContent, removeContent } = useCustomContents();
+  const { signatories: dbSignatories } = useSignatories(true);
   const [newContentLabel, setNewContentLabel] = useState('');
 
   const allContents = [...DEFAULT_CONTENTS, ...customContents];
@@ -232,40 +234,64 @@ export default function CourseForm({ courseData, onChange }: Props) {
         </p>
       </div>
 
-      {/* Instructors */}
+      {/* Signatories */}
       <div data-tour="turma-instrutores" className="bg-elitte-gray rounded-xl border border-elitte-gold/20 p-6">
-        <h2 className="text-white font-semibold mb-5">Responsáveis / Instrutores</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {INSTRUCTORS.map((inst) => {
-            const checked = courseData.instructors.includes(inst.id);
-            return (
-              <button
-                key={inst.id}
-                type="button"
-                onClick={() => toggleInstructor(inst.id)}
-                className={`flex items-start gap-4 p-4 rounded-xl border text-left transition-all ${
-                  checked
-                    ? 'bg-elitte-red/10 border-elitte-red/40'
-                    : 'bg-[#111] border-elitte-gold/10 hover:border-elitte-gold/20'
-                }`}
-              >
-                <div className="mt-0.5">
-                  {checked ? (
-                    <CheckSquare className="w-5 h-5 text-elitte-red" />
-                  ) : (
-                    <Square className="w-5 h-5 text-gray-600" />
-                  )}
-                </div>
-                <div>
-                  <p className="text-white font-semibold text-sm">{inst.name}</p>
-                  <p className="text-gray-400 text-xs mt-0.5">{inst.role}</p>
-                  <p className="text-gray-500 text-xs">{inst.registration}</p>
-                  <p className="text-gray-500 text-xs">{inst.cpf} — {inst.srte}</p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+        <h2 className="text-white font-semibold mb-5">Assinantes / Responsáveis</h2>
+        {dbSignatories.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {dbSignatories.map((sig) => {
+              const checked = courseData.instructors.includes(String(sig.id));
+              return (
+                <button
+                  key={sig.id}
+                  type="button"
+                  onClick={() => toggleInstructor(String(sig.id))}
+                  className={`flex items-start gap-4 p-4 rounded-xl border text-left transition-all ${
+                    checked
+                      ? 'bg-elitte-red/10 border-elitte-red/40'
+                      : 'bg-[#111] border-elitte-gold/10 hover:border-elitte-gold/20'
+                  }`}
+                >
+                  <div className="mt-0.5">
+                    {checked ? <CheckSquare className="w-5 h-5 text-elitte-red" /> : <Square className="w-5 h-5 text-gray-600" />}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-white font-semibold text-sm">{sig.name}</p>
+                    <p className="text-gray-400 text-xs mt-0.5">{sig.role}</p>
+                    {sig.registration && <p className="text-gray-500 text-xs">{sig.registration}</p>}
+                    <p className="text-gray-500 text-xs">
+                      {[sig.cpf ? `CPF: ${sig.cpf}` : null, sig.srte].filter(Boolean).join(' — ')}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {INSTRUCTORS.map((inst) => {
+              const checked = courseData.instructors.includes(inst.id);
+              return (
+                <button key={inst.id} type="button" onClick={() => toggleInstructor(inst.id)}
+                  className={`flex items-start gap-4 p-4 rounded-xl border text-left transition-all ${
+                    checked ? 'bg-elitte-red/10 border-elitte-red/40' : 'bg-[#111] border-elitte-gold/10 hover:border-elitte-gold/20'
+                  }`}>
+                  <div className="mt-0.5">{checked ? <CheckSquare className="w-5 h-5 text-elitte-red" /> : <Square className="w-5 h-5 text-gray-600" />}</div>
+                  <div>
+                    <p className="text-white font-semibold text-sm">{inst.name}</p>
+                    <p className="text-gray-400 text-xs mt-0.5">{inst.role}</p>
+                    <p className="text-gray-500 text-xs">{inst.registration}</p>
+                    <p className="text-gray-500 text-xs">{inst.cpf} — {inst.srte}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <p className="text-gray-600 text-xs mt-3">
+          {courseData.instructors.length} selecionado{courseData.instructors.length !== 1 ? 's' : ''}
+          {dbSignatories.length === 0 && ' · Cadastre assinantes em Cadastros → Assinantes'}
+        </p>
       </div>
     </div>
   );

@@ -87,7 +87,7 @@ export default function StudentForm({ onSubmit, onCancel, editing, companies = [
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         {/* Name */}
-        <div className="md:col-span-1">
+        <div className="md:col-span-2">
           <label className="block text-gray-400 text-sm mb-1">Nome Completo *</label>
           <input
             type="text"

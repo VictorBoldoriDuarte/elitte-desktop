@@ -75,13 +75,13 @@
   }
 }
 
-/* ── Page fade-in transition ── */
+/* ── Page fade-in transition (opacity only to avoid breaking position:fixed) ── */
 @keyframes page-fade-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 .page-enter {
-  animation: page-fade-in 0.18s ease-out both;
+  animation: page-fade-in 0.2s ease-out forwards;
 }
 
 /* ── Skeleton shimmer ── */
@@ -95,6 +95,70 @@
   animation: shimmer 1.4s infinite linear;
   border-radius: 6px;
 }
+
+/* ── Staggered card entrance ── */
+@keyframes card-enter {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.card-enter { animation: card-enter 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.card-enter:nth-child(1) { animation-delay: 0.03s; }
+.card-enter:nth-child(2) { animation-delay: 0.06s; }
+.card-enter:nth-child(3) { animation-delay: 0.09s; }
+.card-enter:nth-child(4) { animation-delay: 0.12s; }
+.card-enter:nth-child(5) { animation-delay: 0.15s; }
+.card-enter:nth-child(6) { animation-delay: 0.18s; }
+
+/* ── Modal backdrop ── */
+@keyframes modal-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes modal-slide {
+  from { opacity: 0; transform: scale(0.95) translateY(10px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+.modal-backdrop { animation: modal-fade 0.15s ease-out both; }
+.modal-content { animation: modal-slide 0.2s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* ── Tooltip ── */
+.tooltip-trigger { position: relative; }
+.tooltip-trigger::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%) scale(0.95);
+  background: #222;
+  color: #ccc;
+  font-size: 10px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(201,168,76,0.15);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s, transform 0.15s;
+  z-index: 50;
+}
+.tooltip-trigger:hover::after {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+
+/* ── Focus ring ── */
+*:focus-visible {
+  outline: 2px solid rgba(201,168,76,0.4);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ── Smooth scrollbar ── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.15); }
 
 /* ── Tour popover ── */
 .tour-popover {

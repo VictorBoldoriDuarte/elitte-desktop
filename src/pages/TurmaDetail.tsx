@@ -21,6 +21,8 @@ import {
 import { jsPDF } from 'jspdf';
 import { DEFAULT_CONTENTS, readCustomContents } from '../data/contents';
 import { INSTRUCTORS } from '../data/instructors';
+import { Signatory } from '../types/signatory';
+import { useSignatories } from '../hooks/useSignatories';
 
 type Tab = 'alunos' | 'certificados' | 'configuracoes';
 
@@ -449,6 +451,257 @@ function generateAttendanceList(turma: Turma) {
   doc.save(`Lista-Presenca-${safeName}.pdf`);
 }
 
+// ── Company certificate PDF ───────────────────────────────────────────────────
+function generateCompanyCertificate(turma: Turma, responsibleName: string, dbSignatories: Signatory[] = []) {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const W = 210;
+  const mL = 18;
+  const mR = 18;
+  const cW = W - mL - mR;
+
+  const sysSettings = (() => {
+    try { return JSON.parse(localStorage.getItem('elitte_system_settings') || '{}'); } catch { return {}; }
+  })();
+  const companyDisplay: string = sysSettings.companyDisplay || 'Elitte Extintores';
+
+  const fmtDate = (iso: string) => {
+    if (!iso) return '—';
+    try { return new Date(iso + 'T12:00').toLocaleDateString('pt-BR'); } catch { return iso; }
+  };
+
+  const allContents = [...DEFAULT_CONTENTS, ...readCustomContents()];
+  const selectedContents = turma.courseData.contents.length > 0
+    ? allContents.filter((c) => turma.courseData.contents.includes(c.id))
+    : allContents;
+
+  const selectedInstructors = INSTRUCTORS.filter((i) => turma.courseData.instructors.includes(i.id));
+
+  const RED: [number, number, number] = [180, 0, 0];
+  const DARK: [number, number, number] = [35, 35, 35];
+  const GRAY: [number, number, number] = [100, 100, 100];
+  const LGRAY: [number, number, number] = [180, 180, 180];
+  const GOLD: [number, number, number] = [170, 140, 60];
+
+  // ── Decorative border ──
+  doc.setDrawColor(...GOLD);
+  doc.setLineWidth(1.2);
+  doc.rect(8, 8, W - 16, 281, 'S');
+  doc.setLineWidth(0.3);
+  doc.rect(10, 10, W - 20, 277, 'S');
+
+  // ── Top accent ──
+  doc.setFillColor(...RED);
+  doc.rect(10, 10, W - 20, 5, 'F');
+
+  // ── Company header ──
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(20);
+  doc.setTextColor(...DARK);
+  doc.text(companyDisplay.toUpperCase(), W / 2, 28, { align: 'center' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(...GRAY);
+  doc.text('Treinamento e Capacitação em Segurança do Trabalho', W / 2, 34, { align: 'center' });
+
+  // Gold divider
+  doc.setDrawColor(...GOLD);
+  doc.setLineWidth(0.5);
+  doc.line(mL + 30, 38, W - mR - 30, 38);
+  doc.setDrawColor(...RED);
+  doc.setLineWidth(0.2);
+  doc.line(mL + 50, 39.5, W - mR - 50, 39.5);
+
+  // ── Title ──
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16);
+  doc.setTextColor(...RED);
+  doc.text('CERTIFICADO DE TREINAMENTO', W / 2, 50, { align: 'center' });
+
+  // ── Declaration text ──
+  let y = 60;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setTextColor(...DARK);
+
+  const cityState = `${turma.courseData.city || '—'}/${turma.courseData.state || '—'}`;
+  const declarationText =
+    `Certificamos que os colaboradores da empresa ${(turma.companyName ?? '—').toUpperCase()}, ` +
+    `participaram do treinamento de Brigada de Incêndio realizado em ${cityState}, ` +
+    `na data de ${fmtDate(turma.courseData.date)}, com carga horária de ${turma.courseData.workload || '—'} horas, ` +
+    `${turma.courseData.legalText || ''}`;
+
+  const lines = doc.splitTextToSize(declarationText, cW);
+  doc.text(lines, mL, y, { lineHeightFactor: 1.6 });
+  y += lines.length * 5.5 + 6;
+
+  // ── Participants table ──
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(...RED);
+  doc.text('PARTICIPANTES', mL, y);
+  doc.setDrawColor(...RED);
+  doc.setLineWidth(0.3);
+  doc.line(mL, y + 1.5, mL + 32, y + 1.5);
+  y += 5;
+
+  const tColN = 10;
+  const tColName = cW - tColN - 40;
+  const tColCPF = 40;
+
+  // Table header
+  doc.setFillColor(245, 245, 245);
+  doc.rect(mL, y, cW, 7, 'F');
+  doc.setDrawColor(220, 220, 220);
+  doc.rect(mL, y, cW, 7, 'S');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7);
+  doc.setTextColor(...GRAY);
+  doc.text('Nº', mL + 3, y + 4.8);
+  doc.text('NOME COMPLETO', mL + tColN + 2, y + 4.8);
+  doc.text('CPF', mL + tColN + tColName + 2, y + 4.8);
+
+  // Table rows
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  turma.students.forEach((s, i) => {
+    y += 6.5;
+    if (y > 210) return;
+    doc.setDrawColor(240, 240, 240);
+    doc.setLineWidth(0.1);
+    doc.line(mL, y + 2.5, mL + cW, y + 2.5);
+    doc.setTextColor(...LGRAY);
+    doc.text(`${String(i + 1).padStart(2, '0')}`, mL + 3, y + 1.5);
+    doc.setTextColor(...DARK);
+    doc.text(s.name, mL + tColN + 2, y + 1.5);
+    doc.setTextColor(...GRAY);
+    doc.text(s.cpf || '—', mL + tColN + tColName + 2, y + 1.5);
+  });
+
+  y += 10;
+
+  // ── Course Contents ──
+  if (y < 200) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(...RED);
+    doc.text('CONTEÚDO PROGRAMÁTICO', mL, y);
+    doc.setDrawColor(...RED);
+    doc.setLineWidth(0.3);
+    doc.line(mL, y + 1.5, mL + 50, y + 1.5);
+    y += 5;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...DARK);
+
+    const contentColW = cW / 2;
+    selectedContents.forEach((item, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const ix = mL + col * contentColW;
+      const iy = y + row * 4.5;
+      if (iy > 230) return;
+      doc.setFillColor(...RED);
+      doc.circle(ix + 1.5, iy + 1, 0.7, 'F');
+      doc.text(item.label, ix + 4.5, iy + 1.8);
+    });
+    y += Math.ceil(selectedContents.length / 2) * 4.5 + 4;
+  }
+
+  // ── Validity ──
+  if (y < 240) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(...GRAY);
+    doc.text(`Validade: ${turma.courseData.validityMonths || '12'} meses a partir da data de realização do treinamento.`, mL, y);
+    y += 8;
+  }
+
+  // ── Signatures ──
+  const sigY = Math.max(y + 5, 245);
+
+  // Build from DB signatories (selected for this turma) + company responsible
+  const sigList: { name: string; title: string; line1: string; line2: string }[] = [];
+
+  // Add company responsible first
+  if (responsibleName) {
+    sigList.push({ name: responsibleName, title: 'RESPONSÁVEL DA EMPRESA', line1: turma.companyName ?? '', line2: '' });
+  }
+
+  // Add DB signatories matching turma's instructor IDs
+  const turmaInstructorIds = turma.courseData.instructors.map(Number).filter(n => !isNaN(n));
+  const matchedSigs = dbSignatories.filter(s => turmaInstructorIds.includes(s.id));
+
+  if (matchedSigs.length > 0) {
+    matchedSigs.forEach(s => {
+      const isEmpresa = s.category === 'empresa' || s.category === 'diretor';
+      sigList.push({
+        name: isEmpresa ? companyDisplay.toUpperCase() : s.name,
+        title: isEmpresa ? s.name : s.role,
+        line1: isEmpresa ? s.role : (s.registration || ''),
+        line2: [s.cpf ? `CPF: ${s.cpf}` : '', s.srte || ''].filter(Boolean).join(' — '),
+      });
+    });
+  } else if (selectedInstructors.length > 0) {
+    // Fallback to hardcoded INSTRUCTORS
+    selectedInstructors.slice(0, 2).forEach(inst => {
+      sigList.push({ name: inst.name, title: inst.role, line1: inst.registration, line2: `${inst.cpf} — ${inst.srte}` });
+    });
+  }
+
+  // Ensure at least 2 signatures
+  while (sigList.length < 2) {
+    sigList.push({ name: '—', title: sigList.length === 0 ? 'RESPONSÁVEL TÉCNICO' : 'INSTRUTOR', line1: '', line2: '' });
+  }
+
+  const sigCount = Math.min(sigList.length, 3);
+  const sigGap = 6;
+  const sigBlockW = (cW - sigGap * (sigCount - 1)) / sigCount;
+
+  sigList.slice(0, 3).forEach((sig, i) => {
+    const sx = mL + i * (sigBlockW + sigGap);
+    const lineY = sigY + 12;
+
+    doc.setDrawColor(...DARK);
+    doc.setLineWidth(0.3);
+    doc.line(sx, lineY, sx + sigBlockW, lineY);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...DARK);
+    doc.text(sig.name, sx + sigBlockW / 2, lineY + 4, { align: 'center' });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.5);
+    doc.setTextColor(...GRAY);
+    doc.text(sig.title, sx + sigBlockW / 2, lineY + 7.5, { align: 'center' });
+
+    if (sig.line1) {
+      doc.setFontSize(5.5);
+      doc.setTextColor(...LGRAY);
+      doc.text(sig.line1, sx + sigBlockW / 2, lineY + 10.5, { align: 'center' });
+    }
+    if (sig.line2) {
+      doc.setFontSize(5);
+      doc.text(sig.line2, sx + sigBlockW / 2, lineY + 13, { align: 'center' });
+    }
+  });
+
+  // ── Bottom accent ──
+  doc.setFillColor(...RED);
+  doc.rect(10, 282, W - 20, 5, 'F');
+
+  // ── Footer ──
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(5.5);
+  doc.setTextColor(...LGRAY);
+  doc.text(`${companyDisplay} — Documento gerado eletronicamente em ${new Date().toLocaleDateString('pt-BR')}`, W / 2, 280, { align: 'center' });
+
+  const safeName = (turma.companyName ?? 'empresa').replace(/[^a-zA-Z0-9À-ÿ ]/g, '').trim();
+  doc.save(`Certificado-Empresa-${safeName}.pdf`);
+}
+
 // ── Certificados tab ───────────────────────────────────────────────────────────
 function CertificadosTab({
   turma,
@@ -457,6 +710,7 @@ function CertificadosTab({
   onGenerateOne,
   onGenerateAll,
   onGenerateBatch,
+  onGenerateCompanyCert,
   generating,
   progress,
 }: {
@@ -466,6 +720,7 @@ function CertificadosTab({
   onGenerateOne: (student: Student) => void;
   onGenerateAll: () => void;
   onGenerateBatch: () => void;
+  onGenerateCompanyCert: () => void;
   generating: boolean;
   progress: number;
 }) {
@@ -516,6 +771,13 @@ function CertificadosTab({
         >
           <ClipboardList className="w-4 h-4" />
           Lista de Presença
+        </button>
+        <button
+          onClick={onGenerateCompanyCert}
+          className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 text-gray-300 text-sm font-medium rounded-lg transition-colors border border-white/10 hover:border-white/20"
+        >
+          <Building2 className="w-4 h-4" />
+          Certificado Empresa
         </button>
       </div>
 
@@ -608,6 +870,7 @@ export default function TurmaDetail() {
   const navigate = useNavigate();
   const { turmas, addTurma, updateTurma, deleteTurma } = useTurmasCtx();
   const { companies } = useCompaniesCtx();
+  const { signatories: dbSignatories } = useSignatories(true);
   const {
     registerFront, registerBack,
     generating, progress,
@@ -642,7 +905,7 @@ export default function TurmaDetail() {
   const { generated, markGenerated } = useGeneratedCerts(id ?? '');
 
   useEffect(() => {
-    if (!turma && turmas.length > 0) navigate('/');
+    if (!turma && turmas.length > 0) navigate('/turmas');
   }, [turma, turmas.length, navigate]);
 
   if (!turma) return null;
@@ -706,7 +969,7 @@ export default function TurmaDetail() {
       return;
     }
     deleteTurma(turma.id);
-    navigate('/');
+    navigate('/turmas');
   };
 
   const openDeleteModal = () => {
@@ -748,7 +1011,7 @@ export default function TurmaDetail() {
         style={{ background: 'linear-gradient(180deg, rgba(204,0,0,0.10) 0%, #1A1A1A 100%)' }}
       >
         <button
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/turmas')}
           className="flex items-center gap-1 text-gray-600 hover:text-gray-300 text-sm mb-3 transition-colors"
         >
           <ChevronLeft className="w-4 h-4" />
@@ -914,6 +1177,10 @@ export default function TurmaDetail() {
               onGenerateOne={(student) => { generateOne(student, turma.courseData, true); markGenerated(student.id); }}
               onGenerateAll={() => { generateAll(turma.students, turma.courseData); markGenerated(...turma.students.map(s => s.id)); }}
               onGenerateBatch={() => { generateBatchSinglePDF(turma.students, turma.courseData); markGenerated(...turma.students.map(s => s.id)); }}
+              onGenerateCompanyCert={() => {
+                const company = companies.find((c) => c.id === turma.companyId);
+                generateCompanyCertificate(turma, company?.responsible_name ?? '', dbSignatories);
+              }}
               generating={generating}
               progress={progress}
             />
@@ -932,7 +1199,7 @@ export default function TurmaDetail() {
 
       {/* ── Modal de edição rápida de aluno ── */}
       {quickEdit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setQuickEdit(null)} />
           <div className="relative bg-elitte-dark border border-elitte-gold/20 rounded-2xl shadow-2xl w-full max-w-sm p-6">
             <button
@@ -1009,7 +1276,7 @@ export default function TurmaDetail() {
 
       {/* ── Modal de exclusão com senha ── */}
       {confirmDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setConfirmDelete(false)} />
           <div className="relative bg-elitte-dark border border-red-900/40 rounded-2xl shadow-2xl w-full max-w-sm">
             {/* Header */}

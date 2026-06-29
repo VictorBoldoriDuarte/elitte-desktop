@@ -8,11 +8,11 @@ import TemplateEditor from '../components/TemplateEditor/TemplateEditor';
 import { useCustomTemplates } from '../hooks/useCustomTemplates';
 import { useSystemSettings } from '../hooks/useSystemSettings';
 import { TEMPLATES } from '../types/certificate';
-import { Building2, Layers, DatabaseBackup, Upload, Plus, Settings2, Check, FlaskConical, Loader2, RefreshCw, AlertTriangle, HelpCircle } from 'lucide-react';
+import { Building2, Layers, DatabaseBackup, Upload, Plus, Settings2, Check, FlaskConical, Loader2, RefreshCw, AlertTriangle, HelpCircle, Info, Download, ExternalLink, CheckCircle2 } from 'lucide-react';
 import { resetTourState, triggerTourStart } from '../components/Tour/TourEngine';
 import { Company } from '../types/company';
 
-type Tab = 'empresas' | 'modelos' | 'sistema' | 'backup';
+type Tab = 'modelos' | 'sistema' | 'backup' | 'sobre';
 
 function fileToDataUrl(file: File): Promise<string> {
   return new Promise((res, rej) => {
@@ -371,36 +371,57 @@ function SistemaTab() {
 function BackupTab() {
   const [msg, setMsg] = useState<string | null>(null);
   const [restoreConfirm, setRestoreConfirm] = useState(false);
+  const [backupEmail, setBackupEmail] = useState('');
+  const [emailSaved, setEmailSaved] = useState(false);
+  const [sending, setSending] = useState(false);
   const isElectron = !!window.electronAPI;
+
+  useEffect(() => {
+    if (window.electronAPI) {
+      window.electronAPI.getBackupEmail().then(e => setBackupEmail(e || ''));
+    }
+  }, []);
 
   const handleBackup = async () => {
     if (!window.electronAPI) return;
-    const path = await window.electronAPI.db.backup();
-    setMsg(path ? `Backup salvo em: ${path}` : 'Operação cancelada.');
+    const p = await window.electronAPI.db.backup();
+    setMsg(p ? `Backup salvo em: ${p}` : 'Operação cancelada.');
   };
 
   const handleRestore = async () => {
     if (!window.electronAPI) return;
     const ok = await window.electronAPI.db.restore();
-    if (ok) {
-      setMsg('Banco restaurado. Reinicie o aplicativo para aplicar as alterações.');
-    } else {
-      setMsg('Restauração cancelada ou falhou.');
-    }
+    setMsg(ok ? 'Banco restaurado. Reinicie o aplicativo.' : 'Restauração cancelada ou falhou.');
     setRestoreConfirm(false);
+  };
+
+  const handleSaveEmail = async () => {
+    if (!window.electronAPI) return;
+    await window.electronAPI.setBackupEmail(backupEmail.trim());
+    setEmailSaved(true);
+    setTimeout(() => setEmailSaved(false), 2000);
+  };
+
+  const handleSendNow = async () => {
+    if (!window.electronAPI || !backupEmail.trim()) return;
+    setSending(true);
+    await window.electronAPI.sendBackupNow(backupEmail.trim());
+    setSending(false);
+    setMsg('Cliente de email aberto com o backup. Envie manualmente.');
   };
 
   if (!isElectron) {
     return (
       <div className="text-center py-12 text-gray-600">
         <DatabaseBackup className="w-10 h-10 mx-auto mb-3 opacity-30" />
-        <p className="text-sm">Backup disponível apenas na versão desktop (Electron).</p>
+        <p className="text-sm">Backup disponível apenas na versão desktop.</p>
       </div>
     );
   }
 
   return (
-    <div className="max-w-lg space-y-4">
+    <div className="max-w-lg space-y-5">
+      {/* Manual backup */}
       <div data-tour="config-backup-section" className="bg-elitte-gray rounded-xl border border-elitte-gold/20 p-5 space-y-4">
         <div className="flex items-center gap-2 mb-2">
           <DatabaseBackup className="w-4 h-4 text-elitte-gold" />
@@ -416,31 +437,66 @@ function BackupTab() {
         <button onClick={handleBackup}
           className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-elitte-gold/10 hover:bg-elitte-gold/20 text-elitte-gold text-sm font-medium rounded-lg transition-colors border border-elitte-gold/30">
           <DatabaseBackup className="w-4 h-4" />
-          Criar Backup
+          Criar Backup Manual
         </button>
 
         <div className="border-t border-elitte-gold/10 pt-4">
-          <p className="text-gray-500 text-xs mb-3">
-            Restaurar substituirá todos os dados atuais. Use com cautela.
-          </p>
+          <p className="text-gray-500 text-xs mb-3">Restaurar substituirá todos os dados atuais.</p>
           {!restoreConfirm ? (
             <button onClick={() => setRestoreConfirm(true)}
               className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 text-gray-400 text-sm rounded-lg transition-colors">
-              <Upload className="w-4 h-4" />
-              Restaurar Backup
+              <Upload className="w-4 h-4" /> Restaurar Backup
             </button>
           ) : (
             <div className="flex gap-2">
-              <button onClick={handleRestore}
-                className="px-4 py-2 bg-red-700 hover:bg-red-600 text-white text-sm rounded-lg transition-colors">
-                Confirmar Restauração
-              </button>
-              <button onClick={() => setRestoreConfirm(false)}
-                className="px-4 py-2 bg-white/5 text-gray-400 text-sm rounded-lg transition-colors">
-                Cancelar
-              </button>
+              <button onClick={handleRestore} className="px-4 py-2 bg-red-700 hover:bg-red-600 text-white text-sm rounded-lg transition-colors">Confirmar</button>
+              <button onClick={() => setRestoreConfirm(false)} className="px-4 py-2 bg-white/5 text-gray-400 text-sm rounded-lg transition-colors">Cancelar</button>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Email backup */}
+      <div className="bg-elitte-gray rounded-xl border border-elitte-gold/20 p-5 space-y-4">
+        <div className="flex items-center gap-2 mb-1">
+          <HelpCircle className="w-4 h-4 text-elitte-gold" />
+          <h3 className="text-white font-semibold text-sm">Backup Automático por Email</h3>
+        </div>
+        <p className="text-gray-500 text-xs">
+          Configure um email para receber o backup automaticamente ao fechar o sistema.
+          O backup também é salvo localmente todos os dias.
+        </p>
+
+        <div>
+          <label className="block text-gray-400 text-xs mb-1">Email para backup</label>
+          <div className="flex gap-2">
+            <input
+              type="email"
+              value={backupEmail}
+              onChange={e => { setBackupEmail(e.target.value); setEmailSaved(false); }}
+              placeholder="seu@email.com"
+              className="flex-1 bg-[#111] border border-elitte-gold/20 rounded-lg px-4 py-2.5 text-white placeholder-gray-600 text-sm focus:outline-none focus:border-elitte-gold/50 transition-colors"
+            />
+            <button onClick={handleSaveEmail}
+              className="flex items-center gap-2 px-4 py-2.5 bg-elitte-red/15 hover:bg-elitte-red/25 text-elitte-red text-sm font-medium rounded-lg border border-elitte-red/25 transition-colors">
+              {emailSaved ? <Check className="w-4 h-4" /> : <Settings2 className="w-4 h-4" />}
+              {emailSaved ? 'Salvo!' : 'Salvar'}
+            </button>
+          </div>
+        </div>
+
+        {backupEmail.trim() && (
+          <button onClick={handleSendNow} disabled={sending}
+            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-white/5 hover:bg-white/10 disabled:opacity-40 text-gray-300 text-sm rounded-lg transition-colors border border-white/10">
+            {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+            Enviar Backup Agora
+          </button>
+        )}
+
+        <div className="bg-white/[0.03] rounded-lg px-4 py-3 text-gray-600 text-xs space-y-1">
+          <p>• Backup automático diário salvo localmente (últimos 10 dias)</p>
+          <p>• Ao fechar o app, o backup é enviado para o email configurado</p>
+          <p>• O envio abre seu cliente de email (Outlook, Gmail etc.) com o backup</p>
         </div>
       </div>
     </div>
@@ -451,7 +507,7 @@ function BackupTab() {
 export default function SettingsPage() {
   const location   = useLocation();
   const stateTab   = (location.state as { tab?: string } | null)?.tab as Tab | undefined;
-  const [tab, setTab] = useState<Tab>(stateTab ?? 'empresas');
+  const [tab, setTab] = useState<Tab>(stateTab ?? 'modelos');
 
   // If HelpSearch navigates here with a specific tab, switch to it
   useEffect(() => {
@@ -462,8 +518,7 @@ export default function SettingsPage() {
   useEffect(() => {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent<string>).detail;
-      if (detail === 'settings:empresas') setTab('empresas');
-      else if (detail === 'settings:modelos') setTab('modelos');
+      if (detail === 'settings:modelos') setTab('modelos');
       else if (detail === 'settings:sistema') setTab('sistema');
       else if (detail === 'settings:backup') setTab('backup');
     };
@@ -472,16 +527,16 @@ export default function SettingsPage() {
   }, []);
 
   const TABS: { key: Tab; label: string; icon: React.ElementType }[] = [
-    { key: 'empresas', label: 'Empresas', icon: Building2 },
     { key: 'modelos', label: 'Modelos de Certificado', icon: Layers },
     { key: 'sistema', label: 'Sistema', icon: Settings2 },
     { key: 'backup', label: 'Backup', icon: DatabaseBackup },
+    { key: 'sobre', label: 'Sobre', icon: Info },
   ];
 
   return (
     <div className="flex flex-col min-h-screen">
       <div className="sticky top-0 z-20 bg-elitte-dark border-b border-elitte-gold/20 px-8 py-5">
-        <h1 className="text-white text-xl font-bold font-cinzel tracking-wide mb-4">Cadastros</h1>
+        <h1 className="text-white text-xl font-bold font-cinzel tracking-wide mb-4">Sistema</h1>
         <div data-tour="config-tabs" className="flex gap-0 border-b border-elitte-gold/10 -mb-px">
           {TABS.map(({ key, label, icon: Icon }) => (
             <button
@@ -501,11 +556,160 @@ export default function SettingsPage() {
       </div>
 
       <div className="flex-1 p-8">
-        {tab === 'empresas' && <EmpresasTab />}
         {tab === 'modelos' && <ModelosTab />}
         {tab === 'sistema' && <SistemaTab />}
         {tab === 'backup' && <BackupTab />}
+        {tab === 'sobre' && <SobreTab />}
       </div>
+    </div>
+  );
+}
+
+// ── About tab ────────────────────────────────────────────────────────────────
+function SobreTab() {
+  const [info, setInfo] = useState<any>(null);
+  const [updateStatus, setUpdateStatus] = useState<any>(null);
+  const [checking, setChecking] = useState(false);
+
+  useEffect(() => {
+    if (window.electronAPI) {
+      window.electronAPI.getAppInfo().then(setInfo).catch(() => {});
+    }
+  }, []);
+
+  const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.0.0';
+  const buildDate = typeof __BUILD_DATE__ !== 'undefined' ? __BUILD_DATE__ : null;
+
+  const fmtBuildDate = buildDate
+    ? new Date(buildDate).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : '—';
+
+  const handleCheckUpdate = async () => {
+    if (!window.electronAPI) return;
+    setChecking(true);
+    setUpdateStatus(null);
+    try {
+      const result = await window.electronAPI.checkUpdate();
+      setUpdateStatus(result);
+    } catch {
+      setUpdateStatus({ hasUpdate: false, currentVersion: version, error: 'Erro ao verificar.' });
+    }
+    setChecking(false);
+  };
+
+  return (
+    <div className="max-w-xl space-y-6">
+      {/* Version card */}
+      <div className="bg-elitte-gray rounded-xl border border-elitte-gold/20 p-6 text-center">
+        <div className="w-16 h-16 rounded-2xl bg-elitte-red/15 border border-elitte-red/20 flex items-center justify-center mx-auto mb-4">
+          <Info className="w-8 h-8 text-elitte-red" />
+        </div>
+        <h2 className="text-white font-bold text-lg font-cinzel">Elitte Extintores</h2>
+        <p className="text-gray-500 text-sm mt-1">Sistema de Gestão Integrada</p>
+        <p className="text-elitte-gold text-2xl font-bold mt-3 tabular-nums">v{version}</p>
+        <p className="text-gray-600 text-xs mt-1">Build: {fmtBuildDate}</p>
+      </div>
+
+      {/* Update checker */}
+      <div className="bg-elitte-gray rounded-xl border border-elitte-gold/20 p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-white font-semibold text-sm">Atualizações</h3>
+          <button
+            onClick={handleCheckUpdate}
+            disabled={checking}
+            className="flex items-center gap-2 px-4 py-2 bg-elitte-red/15 hover:bg-elitte-red/25 disabled:opacity-40 text-elitte-red text-xs font-medium rounded-lg border border-elitte-red/25 transition-colors"
+          >
+            {checking ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+            {checking ? 'Verificando...' : 'Verificar agora'}
+          </button>
+        </div>
+
+        {updateStatus && (
+          <div className="space-y-3">
+            {updateStatus.error && (
+              <div className="flex items-center gap-2 px-4 py-3 bg-yellow-900/15 border border-yellow-500/20 rounded-lg">
+                <AlertTriangle className="w-4 h-4 text-yellow-400 flex-shrink-0" />
+                <p className="text-yellow-300 text-xs">{updateStatus.error}</p>
+              </div>
+            )}
+
+            {updateStatus.hasUpdate && (
+              <div className="bg-emerald-900/15 border border-emerald-500/20 rounded-lg p-4 space-y-3">
+                <div className="flex items-center gap-2">
+                  <Download className="w-4 h-4 text-emerald-400" />
+                  <p className="text-emerald-400 text-sm font-medium">Nova versão disponível!</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-white text-sm">
+                    <span className="text-gray-500">Atual:</span> v{updateStatus.currentVersion}
+                    <span className="text-gray-600 mx-2">→</span>
+                    <span className="text-emerald-400 font-bold">v{updateStatus.latestVersion}</span>
+                  </p>
+                  {updateStatus.releaseName && (
+                    <p className="text-gray-400 text-xs">{updateStatus.releaseName}</p>
+                  )}
+                  {updateStatus.publishedAt && (
+                    <p className="text-gray-600 text-xs">
+                      Publicado em {new Date(updateStatus.publishedAt).toLocaleDateString('pt-BR')}
+                    </p>
+                  )}
+                </div>
+                {updateStatus.downloadUrl && (
+                  <button
+                    onClick={() => window.electronAPI?.openUrl(updateStatus.downloadUrl)}
+                    className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium rounded-lg transition-colors w-full justify-center"
+                  >
+                    <Download className="w-4 h-4" /> Baixar atualização
+                  </button>
+                )}
+              </div>
+            )}
+
+            {!updateStatus.hasUpdate && !updateStatus.error && (
+              <div className="flex items-center gap-2 px-4 py-3 bg-emerald-900/10 border border-emerald-900/20 rounded-lg">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                <p className="text-emerald-400 text-xs font-medium">Você está na versão mais recente (v{updateStatus.currentVersion})</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {!updateStatus && !checking && (
+          <p className="text-gray-600 text-xs">Clique em "Verificar agora" para checar se há uma versão mais recente no GitHub.</p>
+        )}
+      </div>
+
+      {/* Tech info */}
+      {info && (
+        <div className="bg-elitte-gray rounded-xl border border-elitte-gold/20 p-6">
+          <h3 className="text-white font-semibold text-sm mb-4">Informações Técnicas</h3>
+          <div className="space-y-2">
+            <InfoRow label="Versão do App" value={`v${info.version}`} />
+            <InfoRow label="Electron" value={`v${info.electron}`} />
+            <InfoRow label="Chromium" value={`v${info.chrome}`} />
+            <InfoRow label="Node.js" value={`v${info.node}`} />
+            <InfoRow label="Plataforma" value={`${info.platform} ${info.arch}`} />
+            <InfoRow label="Data do Build" value={fmtBuildDate} />
+          </div>
+        </div>
+      )}
+
+      {/* Credits */}
+      <div className="bg-elitte-gray rounded-xl border border-elitte-gold/20 p-6">
+        <h3 className="text-white font-semibold text-sm mb-3">Desenvolvido por</h3>
+        <p className="text-gray-400 text-sm">Elitte Extintores LTDA</p>
+        <p className="text-gray-600 text-xs mt-1">Prevenção e Combate a Incêndio — Treinamento e Capacitação</p>
+        <p className="text-gray-700 text-xs mt-3">© {new Date().getFullYear()} Elitte Extintores. Todos os direitos reservados.</p>
+      </div>
+    </div>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between py-1.5 border-b border-white/[0.04] last:border-0">
+      <span className="text-gray-500 text-xs">{label}</span>
+      <span className="text-white text-xs font-mono">{value}</span>
     </div>
   );
 }

@@ -1,9 +1,6 @@
 node_modules
-
 dist
 dist-electron
-data/*.db
-data/*.db-journal
-data/*.db-wal
-data/*.db-shm
 output/
+data/
+*.blockmap

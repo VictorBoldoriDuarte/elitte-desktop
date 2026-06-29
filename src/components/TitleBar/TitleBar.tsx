@@ -77,7 +77,7 @@ export default function TitleBar() {
         </span>
         <span style={{ color: 'rgba(255,255,255,0.18)', fontSize: 11, lineHeight: 1 }}>|</span>
         <span style={{ color: 'rgba(255,255,255,0.3)', fontSize: 10, letterSpacing: '0.04em' }}>
-          Gerador de Certificados
+          Sistema de Gestão
         </span>
       </div>
 

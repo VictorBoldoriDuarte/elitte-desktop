@@ -52,6 +52,20 @@ export default function SplashVideo({ onDone }: Props) {
         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
         playsInline
       />
+      {/* Version overlay */}
+      <div style={{
+        position: 'absolute', bottom: 24, right: 32,
+        color: 'rgba(255,255,255,0.3)', fontSize: 11, fontFamily: 'monospace',
+        letterSpacing: '0.05em',
+      }}>
+        v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.0.0'}
+      </div>
+      <div style={{
+        position: 'absolute', bottom: 24, left: 32,
+        color: 'rgba(255,255,255,0.2)', fontSize: 10,
+      }}>
+        Clique ou pressione qualquer tecla para pular
+      </div>
     </div>
   );
 }

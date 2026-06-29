@@ -92,7 +92,7 @@ export default function TurmaWizard({ editMode = false }: Props) {
   const handleBack = () => {
     if (isDirty && !editMode) { setShowExitModal(true); return; }
     if (editMode && editId) { navigate(`/turma/${editId}`); return; }
-    navigate('/');
+    navigate('/turmas');
   };
 
   const currentStep = STEPS.find((s) => s.n === step)!;
@@ -235,7 +235,7 @@ export default function TurmaWizard({ editMode = false }: Props) {
               onChange={(students) => patch({ students })}
             />
           )}
-          {step === 4 && <StepRevisao data={data} />}
+          {step === 4 && <StepRevisao data={data} onGoToStep={setStep} />}
         </div>
       </div>
 
@@ -267,7 +267,7 @@ export default function TurmaWizard({ editMode = false }: Props) {
                 Continuar editando
               </button>
               <button
-                onClick={() => navigate('/')}
+                onClick={() => navigate('/turmas')}
                 className="flex-1 py-2.5 rounded-xl bg-elitte-red hover:bg-elitte-red-light text-white text-sm font-semibold transition-colors shadow-md shadow-elitte-red/20"
               >
                 Descartar
